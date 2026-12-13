@@ -5,7 +5,6 @@ on:
   push:
     branches:
       - main
-      - android-tv-build
 
 jobs:
   build:
@@ -41,7 +40,9 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;23.1.7779620" "cmake;3.22.1" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Instalar dependencias JavaScript
-        run: yarn install --immutable
+        env:
+          YARN_ENABLE_IMMUTABLE_INSTALLS: "false"
+        run: yarn install
 
       - name: Compilar APK (solo armeabi-v7a)
         working-directory: android
