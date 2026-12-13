@@ -1,0 +1,60 @@
+name: Compilar APK (Android TV / Chromecast)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - android-tv-build
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: yarn
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Rust (objetivo armv7 para Chromecast)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: armv7-linux-androideabi
+
+      - name: Android NDK y CMake
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;23.1.7779620" "cmake;3.22.1" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Instalar dependencias JavaScript
+        run: yarn install --frozen-lockfile
+
+      - name: Compilar APK (solo armeabi-v7a)
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleProdRelease --no-daemon --stacktrace \
+            -PreactNativeArchitectures=armeabi-v7a \
+            -PXSTREAMING_RELEASE_STORE_FILE=debug.keystore \
+            -PXSTREAMING_RELEASE_STORE_PASSWORD=android \
+            -PXSTREAMING_RELEASE_KEY_ALIAS=androiddebugkey \
+            -PXSTREAMING_RELEASE_KEY_PASSWORD=android
+
+      - name: Subir APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: XStreaming-armeabi-v7a
+          path: android/app/build/outputs/apk/prod/release/*.apk
+          if-no-files-found: error
